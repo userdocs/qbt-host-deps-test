@@ -44,11 +44,11 @@ jobs:
             runs_on: "ubuntu-24.04"
 
           - native_or_cross: "x86_64-cross"
-            qbt_cross_name: ""
+            qbt_cross_name: "x86_64"
             runs_on: "ubuntu-24.04-arm"
 
           - native_or_cross: "aarch64-native"
-            qbt_cross_name: "x86_64"
+            qbt_cross_name: ""
             runs_on: "ubuntu-24.04-arm"
 
           - native_or_cross: "aarch64-cross"
