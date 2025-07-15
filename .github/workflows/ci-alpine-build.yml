@@ -56,10 +56,10 @@ jobs:
             runs_on: "ubuntu-24.04-arm"
 
           - set_skip_icu: "yes"
-            suffix: "iconv"
+            suffix: ""
 
           - set_skip_icu: "no"
-            suffix: "icu"
+            suffix: "-icu"
 
           - qbt_libtorrent_version: ""
             libtorrent_info: ""
@@ -70,13 +70,13 @@ jobs:
           - qbt_libtorrent_version: "2.0"
             libtorrent_info: "-lt20"
 
-    name: "${{ matrix.native_or_cross }}-qt6-${{ matrix.suffix }}${{ matrix.libtorrent_info }}"
+    name: "${{ matrix.native_or_cross }}-qt6${{ matrix.suffix }}${{ matrix.libtorrent_info }}"
 
     env:
       qbt_build_dir: "qbt-build"
       script_name: ${{ inputs.script_name }}
       container_name: "multiarch"
-      name: "${{ matrix.native_or_cross }}-qt6-${{ matrix.suffix }}${{ matrix.libtorrent_info }}"
+      name: "${{ matrix.native_or_cross }}-qt6${{ matrix.suffix }}${{ matrix.libtorrent_info }}"
 
     steps:
       - name: Checkout
@@ -90,6 +90,7 @@ jobs:
           set_build_debug: ${{ inputs.debug }}
         run: |
           printf '%s\n' "qbt_build_dir=${{ env.qbt_build_dir }}" > env.custom
+          printf '%s\n' "qbt_zlib_type=zlib" >> env.custom
           printf '%s\n' "qbt_qt_version=${{ matrix.qbt_qt_version }}" >> env.custom
           printf '%s\n' "qbt_cross_name=${{ matrix.qbt_cross_name }}" >> env.custom
           printf '%s\n' "qbt_patches_url=${{ github.repository }}" >> env.custom
@@ -163,7 +164,7 @@ jobs:
       - name: Docker - Bootstrap build
         run: docker exec -u gh:gh ${container_name} bash ${script_name} -bs-a
 
-      - name: Docker - zlib-ng
+      - name: Docker - zlib
         run: docker exec -u gh:gh ${container_name} bash ${script_name} zlib
 
       - name: Docker - iconv
