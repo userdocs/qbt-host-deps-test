@@ -105,6 +105,11 @@ jobs:
       # - name: Host - Github env to container
       #   run: env >> env.custom
 
+      - name: Download qbt-nox-static.bash
+        run: |
+          curl -LO https://raw.githubusercontent.com/userdocs/qbittorrent-nox-static-test/refs/heads/main/qbt-nox-static.bash
+          chmod +x qbt-nox-static.bash
+
       - name: Host - check stuff
         run: export $(cat env.custom) && bash ${script_name}
 
@@ -143,11 +148,6 @@ jobs:
         run: |
           mkdir -p ${qbt_build_dir}/patches
           [[ -d ${qbt_build_dir}/patches ]] && cp -rf patches/* ${qbt_build_dir}/patches/ || true
-
-      - name: Download qbt-nox-static.bash
-        run: |
-          curl -LO https://raw.githubusercontent.com/userdocs/qbittorrent-nox-static-test/refs/heads/main/qbt-nox-static.bash
-          chmod +x qbt-nox-static.bash
 
       - name: Docker - apk update
         run: docker exec ${container_name} apk update
