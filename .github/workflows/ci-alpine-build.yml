@@ -165,7 +165,7 @@ jobs:
         run: docker exec -u gh:gh ${container_name} bash ${script_name} iconv
 
       - name: Docker - icu
-        if: matrix.set_skip_icu == "no"
+        if: matrix.set_skip_icu == 'no'
         run: docker exec -u gh:gh ${container_name} bash ${script_name} icu
 
       - name: Docker - openssl
