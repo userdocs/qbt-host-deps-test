@@ -110,9 +110,6 @@ jobs:
           curl -LO https://raw.githubusercontent.com/userdocs/qbittorrent-nox-static-test/refs/heads/main/qbt-nox-static.bash
           chmod +x qbt-nox-static.bash
 
-      - name: Host - check stuff
-        run: export $(cat env.custom) && bash ${script_name}
-
       - name: Host - qBittorrent v5 transition
         run: |
           if [[ -f "${qbt_build_dir}/release_info/disable-qt5" || -f "disable-qt5" ]]; then
@@ -131,7 +128,7 @@ jobs:
 
       - name: Host - set up qemu-user-static binfmt-support
 
-        run: sudo apt install libpipeline1 qemu-user-static binfmt-support
+        run: sudo apt install qemu-user-static binfmt-support
 
       - name: Host - Create docker ${{ env.multiarch }} container
 
@@ -155,11 +152,8 @@ jobs:
       - name: Docker - apk install bash
         run: docker exec ${container_name} apk add bash
 
-      - name: Docker - Bootstrap test tools
-        run: docker exec ${container_name} bash ${script_name} update install_test
-
-      - name: Docker - Bootstrap core deps
-        run: docker exec ${container_name} bash ${script_name} install_core
+      - name: Docker - bootstrap_deps
+        run: docker exec ${container_name} bash ${script_name} update bootstrap_deps
 
       - name: Docker - Bootstrap build
         run: docker exec -u gh:gh ${container_name} bash ${script_name} -bs-a
@@ -171,6 +165,7 @@ jobs:
         run: docker exec -u gh:gh ${container_name} bash ${script_name} iconv
 
       - name: Docker - icu
+        if: matrix.set_skip_icu == "no"
         run: docker exec -u gh:gh ${container_name} bash ${script_name} icu
 
       - name: Docker - openssl
