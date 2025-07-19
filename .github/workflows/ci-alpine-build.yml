@@ -179,13 +179,13 @@ jobs:
       - name: Generate artifact attestation  ${{ inputs.distinct_id }}
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: "${{ env.name }}.tar.xz"
+          subject-path: "${{ env.qbt_build_dir }}/${{ env.name }}.tar.xz"
 
       - name: Host - Upload ${{ env.name }}
         uses: actions/upload-artifact@v4
         with:
           name: "${{ env.name }}"
-          path: "${{ env.name }}.tar.xz"
+          path: "${{ env.qbt_build_dir }}/${{ env.name }}.tar.xz"
 
       - name: Set outputs
         id: build_outputs
