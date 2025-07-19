@@ -141,7 +141,7 @@ jobs:
       # - name: Docker - iconv
       #   run: docker exec -u gh:gh ${container_name} bash ${script_name} iconv
 
-      - name: Docker - icu
+      - name: Docker - icu_host_deps
         if: matrix.set_skip_icu == 'no'
         run: docker exec -u gh:gh ${container_name} bash ${script_name} icu_host_deps
 
@@ -159,10 +159,10 @@ jobs:
       # - name: Docker - double_conversion
       #   run: docker exec -u gh:gh ${container_name} bash ${script_name} double_conversion
 
-      - name: Docker - qtbase
+      - name: Docker - qtbase_host_deps
         run: docker exec -u gh:gh ${container_name} bash ${script_name} qtbase_host_deps
 
-      - name: Docker - qttools
+      - name: Docker - qttools_host_deps
         run: docker exec -u gh:gh ${container_name} bash ${script_name} qttools_host_deps
 
       - name: qt6 release tag
