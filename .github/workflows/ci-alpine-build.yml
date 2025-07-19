@@ -91,6 +91,7 @@ jobs:
         run: |
           printf '%s\n' "qbt_build_dir=${{ env.qbt_build_dir }}" > env.custom
           printf '%s\n' "qbt_zlib_type=zlib" >> env.custom
+          printf '%s\n' "qbt_with_qemu=no" >> env.custom
           printf '%s\n' "qbt_qt_version=${{ matrix.qbt_qt_version }}" >> env.custom
           printf '%s\n' "qbt_cross_name=${{ matrix.qbt_cross_name }}" >> env.custom
           printf '%s\n' "qbt_patches_url=${{ github.repository }}" >> env.custom
@@ -117,18 +118,17 @@ jobs:
               printf '%s\n' "Found file: \`disable-qt5\` -> setting env: \`disable_qt5=yes\`" >> $GITHUB_STEP_SUMMARY
           fi
 
-      - name: Host - phased updates
-        run: printf '%s\n' 'APT::Get::Always-Include-Phased-Updates "false";' | sudo tee /etc/apt/apt.conf.d/99-phased-updates
+      # - name: Host - phased updates
+      #   run: printf '%s\n' 'APT::Get::Always-Include-Phased-Updates "false";' | sudo tee /etc/apt/apt.conf.d/99-phased-updates
 
-      - name: Host - update
-        run: sudo apt-get update
+      # - name: Host - update
+      #   run: sudo apt-get update
 
       # - name: Host - upgrade
       #   run: sudo apt-get -y upgrade
 
-      - name: Host - set up qemu-user-static binfmt-support
-
-        run: sudo apt install qemu-user-static binfmt-support
+      # - name: Host - set up qemu-user-static binfmt-support
+      #   run: sudo apt install qemu-user-static binfmt-support
 
       - name: Host - Create docker ${{ env.multiarch }} container
 
@@ -153,40 +153,40 @@ jobs:
         run: docker exec ${container_name} apk add bash
 
       - name: Docker - bootstrap_deps
-        run: docker exec ${container_name} bash ${script_name} update bootstrap_deps
+        run: docker exec ${container_name} bash ${script_name} bootstrap_deps
 
       - name: Docker - Bootstrap build
         run: docker exec -u gh:gh ${container_name} bash ${script_name} -bs-a
 
-      - name: Docker - zlib
-        run: docker exec -u gh:gh ${container_name} bash ${script_name} zlib
+      # - name: Docker - zlib
+      #   run: docker exec -u gh:gh ${container_name} bash ${script_name} zlib
 
-      - name: Docker - iconv
-        run: docker exec -u gh:gh ${container_name} bash ${script_name} iconv
+      # - name: Docker - iconv
+      #   run: docker exec -u gh:gh ${container_name} bash ${script_name} iconv
 
       - name: Docker - icu
         if: matrix.set_skip_icu == 'no'
-        run: docker exec -u gh:gh ${container_name} bash ${script_name} icu
+        run: docker exec -u gh:gh ${container_name} bash ${script_name} icu_host_deps
 
-      - name: Docker - openssl
-        run: docker exec -u gh:gh ${container_name} bash ${script_name} openssl
+      # - name: Docker - openssl
+      #   run: docker exec -u gh:gh ${container_name} bash ${script_name} openssl
 
-      - name: Docker - boost
-        if: matrix.qbt_libtorrent_version
-        run: docker exec -u gh:gh ${container_name} bash ${script_name} boost
+      # - name: Docker - boost
+      #   if: matrix.qbt_libtorrent_version
+      #   run: docker exec -u gh:gh ${container_name} bash ${script_name} boost
 
-      - name: Docker - libtorrent
-        if: matrix.qbt_libtorrent_version
-        run: docker exec -u gh:gh ${container_name} bash ${script_name} libtorrent
+      # - name: Docker - libtorrent
+      #   if: matrix.qbt_libtorrent_version
+      #   run: docker exec -u gh:gh ${container_name} bash ${script_name} libtorrent
 
-      - name: Docker - double_conversion
-        run: docker exec -u gh:gh ${container_name} bash ${script_name} double_conversion
+      # - name: Docker - double_conversion
+      #   run: docker exec -u gh:gh ${container_name} bash ${script_name} double_conversion
 
       - name: Docker - qtbase
-        run: docker exec -u gh:gh ${container_name} bash ${script_name} qtbase
+        run: docker exec -u gh:gh ${container_name} bash ${script_name} qtbase_host_deps
 
       - name: Docker - qttools
-        run: docker exec -u gh:gh ${container_name} bash ${script_name} qttools
+        run: docker exec -u gh:gh ${container_name} bash ${script_name} qttools_host_deps
 
       - name: qt6 release tag
         run: |
@@ -194,33 +194,10 @@ jobs:
           printf '%s\n' "release_tag=v${qt6_release_tag}"
           printf '%s\n' "release_tag=v${qt6_release_tag}" >> $GITHUB_ENV
 
-      - name: clean ${{ env.qbt_build_dir }}
-        run: |
-          # mcm stuff
-          rm -rf ${qbt_build_dir}/bin/ninja
-          rm -rf ${qbt_build_dir}/bin/x86_64-linux-musl-*
-          rm -rf ${qbt_build_dir}/bin/aarch64-linux-musl-*
-          rm -rf ${qbt_build_dir}/lib/gcc
-          rm -rf ${qbt_build_dir}/lib/bfd-plugins
-          rm -rf ${qbt_build_dir}/libexec/gcc
-          rm -rf ${qbt_build_dir}/share/gcc-*
-          rm -rf ${qbt_build_dir}/share/man
-          rm -rf ${qbt_build_dir}/x86_64-linux-musl
-          rm -rf ${qbt_build_dir}/x86_64-linux-musl.tar.gz
-          rm -rf ${qbt_build_dir}/aarch64-linux-musl
-          rm -rf ${qbt_build_dir}/aarch64-linux-musl.tar.gz
-
-          # qbt stuff
-          rm -rf ${qbt_build_dir}/completed
-          rm -rf ${qbt_build_dir}/boost
-          rm -rf ${qbt_build_dir}/graphs
-          rm -rf ${qbt_build_dir}/patches
-          rm -rf ${qbt_build_dir}/release_info
-          rm -rf ${qbt_build_dir}/logs
-          rm -rf ${qbt_build_dir}/.active-toolchain-info
-
       - name: archive ${{ env.qbt_build_dir }}
-        run: tar cJf "${name}.tar.xz" "${qbt_build_dir}"
+        run: |
+          cd "${qbt_build_dir}"
+          tar cJf "${name}.tar.xz" "host_deps"
 
       - name: Generate artifact attestation  ${{ inputs.distinct_id }}
         uses: actions/attest-build-provenance@v2
