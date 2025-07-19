@@ -32,51 +32,28 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        runs_on: ["ubuntu-24.04", "ubuntu-24.04-arm"]
         os_id: ["alpine"]
         os_version_id: ["edge"]
-        native_or_cross:
-          ["x86_64-native", "x86_64-cross", "aarch64-native", "aarch64-cross"]
         set_skip_icu: ["yes", "no"]
-        qbt_libtorrent_version: ["", "1.2", "2.0"]
         include:
-          - native_or_cross: "x86_64-native"
-            qbt_cross_name: ""
-            runs_on: "ubuntu-24.04"
-
-          - native_or_cross: "x86_64-cross"
-            qbt_cross_name: "x86_64"
-            runs_on: "ubuntu-24.04-arm"
-
-          - native_or_cross: "aarch64-native"
-            qbt_cross_name: ""
-            runs_on: "ubuntu-24.04-arm"
-
-          - native_or_cross: "aarch64-cross"
-            qbt_cross_name: "aarch64"
-            runs_on: "ubuntu-24.04-arm"
+          - runs_on: "ubuntu-24.04"
+            host_arch: "x86_64"
+          - runs_on: "ubuntu-24.04-arm"
+            host_arch: "aarch64"
 
           - set_skip_icu: "yes"
             suffix: ""
-
           - set_skip_icu: "no"
             suffix: "-icu"
 
-          - qbt_libtorrent_version: ""
-            libtorrent_info: ""
-
-          - qbt_libtorrent_version: "1.2"
-            libtorrent_info: "-lt12"
-
-          - qbt_libtorrent_version: "2.0"
-            libtorrent_info: "-lt20"
-
-    name: "${{ matrix.native_or_cross }}-qt6${{ matrix.suffix }}${{ matrix.libtorrent_info }}"
+    name: "${{ matrix.host_arch }}${{ matrix.suffix }}-host-deps"
 
     env:
       qbt_build_dir: "qbt-build"
       script_name: ${{ inputs.script_name }}
       container_name: "multiarch"
-      name: "${{ matrix.native_or_cross }}-qt6${{ matrix.suffix }}${{ matrix.libtorrent_info }}"
+      name: "${{ matrix.host_arch }}${{ matrix.suffix }}-host-deps"
 
     steps:
       - name: Checkout
