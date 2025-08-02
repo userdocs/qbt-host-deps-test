@@ -1,4 +1,3 @@
-# @credits https://github.com/c0re100/qBittorrent-Enhanced-Edition
 name: ci - main reusable caller
 
 on:
@@ -10,6 +9,11 @@ on:
         default: "qbt-nox-static.bash"
         type: choice
         options: ["qbt-nox-static.bash", "qbittorrent-nox-static.sh"]
+      # debian-build:
+      #   description: "Debian: build"
+      #   required: true
+      #   default: false
+      #   type: boolean
       alpine-build:
         description: "Alpine: build"
         required: true
@@ -19,6 +23,11 @@ on:
         description: "Workflow files"
         required: true
         default: true
+        type: boolean
+      icu:
+        description: "Enable icu"
+        required: true
+        default: false
         type: boolean
       debug:
         description: "Debug builds (symbols)"
@@ -49,6 +58,23 @@ on:
 permissions: {}
 
 jobs:
+  # ci-debian-build:
+  #   if: github.event.inputs.debian-build == 'true'
+  #   concurrency:
+  #     group: ci-debian-build
+  #     cancel-in-progress: true
+  #   permissions:
+  #     id-token: write
+  #     contents: read
+  #     attestations: write
+  #   uses: ./.github/workflows/ci-debian-build.yml
+  #   with:
+  #     distinct_id: ${{ github.event.inputs.distinct_id }}
+  #     workflow-files: ${{ github.event.inputs.workflow-files == 'true' && 'yes' || 'no' }}
+  #     icu: ${{ github.event.inputs.icu == 'true' && 'no' || 'yes' }}
+  #     debug: ${{ github.event.inputs.debug == 'true' && 'yes' || 'no' }}
+  #     script_name: ${{ github.event.inputs.script_name }}
+
   ci-alpine-build:
     if: github.event.inputs.alpine-build == 'true'
     concurrency:
@@ -56,12 +82,13 @@ jobs:
       cancel-in-progress: true
     permissions:
       id-token: write
-      contents: write
+      contents: read
       attestations: write
     uses: ./.github/workflows/ci-alpine-build.yml
     with:
       distinct_id: ${{ github.event.inputs.distinct_id }}
       workflow-files: ${{ github.event.inputs.workflow-files == 'true' && 'yes' || 'no' }}
+      icu: ${{ github.event.inputs.icu == 'true' && 'no' || 'yes' }}
       debug: ${{ github.event.inputs.debug == 'true' && 'yes' || 'no' }}
       script_name: ${{ github.event.inputs.script_name }}
 

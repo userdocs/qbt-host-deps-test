@@ -1,4 +1,3 @@
-# @credits https://github.com/c0re100/qBittorrent-Enhanced-Edition
 name: ci - alpine build
 
 on:
@@ -12,6 +11,10 @@ on:
         description: "Alpine: workflow-files files"
         required: true
         type: string
+      icu:
+        description: "enable icu"
+        required: true
+        type: string
       debug:
         description: "debug builds"
         required: true
@@ -22,19 +25,23 @@ on:
         type: string
     outputs:
       release_tag:
-        value: ${{ jobs.build-alpine.outputs.release_tag }}
+        value: ${{ jobs.build.outputs.release_tag }}
 
 jobs:
-  build-alpine:
+  build:
     outputs:
       release_tag: ${{ steps.build_outputs.outputs.release_tag }}
-    runs-on: "${{ matrix.runs_on }}"
+    runs-on: ${{ matrix.runs_on }}
     strategy:
       fail-fast: false
       matrix:
         runs_on: ["ubuntu-24.04", "ubuntu-24.04-arm"]
         os_id: ["alpine"]
         os_version_id: ["edge"]
+        qbt_cross_name: [""]
+        qbt_libtorrent_version: [""]
+        qbt_build_tool: [""]
+        qbt_qbittorrent_tag: [""]
         set_skip_icu: ["yes", "no"]
         include:
           - runs_on: "ubuntu-24.04"
@@ -47,134 +54,142 @@ jobs:
           - set_skip_icu: "no"
             suffix: "-icu"
 
-    name: "${{ matrix.host_arch }}${{ matrix.suffix }}-host-deps"
+    name: ${{ matrix.host_arch }}${{ matrix.suffix }}-host-deps
 
     env:
       qbt_build_dir: "qbt-build"
-      script_name: ${{ inputs.script_name }}
       container_name: "multiarch"
+      script_name: ${{ inputs.script_name }}
+      set_skip_icu: ${{ matrix.set_skip_icu }}
+      set_workflow_files: ${{ inputs.workflow-files }}
+      set_build_debug: ${{ inputs.debug }}
+      set_qbt_mcm_url: "" # default is userdocs/qbt-musl-cross-make
+      set_qbt_with_qemu: "no" # default is yes
+      set_qbt_host_deps: "" # default is no
+      set_qbt_host_deps_repo: "" # default is userdocs/qbt-host-deps
       name: "${{ matrix.host_arch }}${{ matrix.suffix }}-host-deps"
 
     steps:
-      - name: Checkout
+      - name: Checkout ${{ inputs.distinct_id }}
         uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Host - Create Docker template env file
-        env:
-          set_workflow_files: ${{ inputs.workflow-files }}
-          set_build_debug: ${{ inputs.debug }}
+      - name: Download ${{ env.script_name }}
         run: |
-          printf '%s\n' "qbt_build_dir=${{ env.qbt_build_dir }}" > env.custom
-          printf '%s\n' "qbt_zlib_type=zlib" >> env.custom
-          printf '%s\n' "qbt_with_qemu=no" >> env.custom
-          printf '%s\n' "qbt_qt_version=${{ matrix.qbt_qt_version }}" >> env.custom
-          printf '%s\n' "qbt_cross_name=${{ matrix.qbt_cross_name }}" >> env.custom
-          printf '%s\n' "qbt_patches_url=${{ github.repository }}" >> env.custom
-          printf '%s\n' "qbt_mcm_url=userdocs/qbt-musl-cross-make-test" >> env.custom
-          printf '%s\n' "qbt_skip_icu=${{ matrix.set_skip_icu }}" >> env.custom
-          printf '%s\n' "qbt_libtorrent_version=${{ matrix.qbt_libtorrent_version }}" >> env.custom
-          printf '%s\n' "qbt_qt_tag=${{ matrix.qbt_qt_tag }}" >> env.custom
-          printf '%s\n' "qbt_workflow_files=${set_workflow_files}" >> env.custom
-          printf '%s\n' "qbt_build_debug=${set_build_debug}" >> env.custom
-          printf '%s\n' "qbt_revision_url=${{ github.repository }}" >> env.custom
-
-      # - name: Host - Github env to container
-      #   run: env >> env.custom
-
-      - name: Download qbt-nox-static.bash
-        run: |
-          curl -LO https://raw.githubusercontent.com/userdocs/qbittorrent-nox-static-test/refs/heads/main/qbt-nox-static.bash
-          chmod +x qbt-nox-static.bash
-
-      - name: Host - qBittorrent v5 transition
-        run: |
-          if [[ -f "${qbt_build_dir}/release_info/disable-qt5" || -f "disable-qt5" ]]; then
-              printf '%s\n' "disable_qt5=yes" >> $GITHUB_ENV
-              printf '%s\n' "Found file: \`disable-qt5\` -> setting env: \`disable_qt5=yes\`" >> $GITHUB_STEP_SUMMARY
+          # Make sure the branch is set to master for qbittorrent-nox-static and main qbittorrent-nox-static-test
+          if [[ ! -f "${script_name}" ]]; then
+            echo "Downloading ${script_name} from userdocs/qbittorrent-nox-static"
+            curl -LO "https://raw.githubusercontent.com/userdocs/qbittorrent-nox-static/refs/heads/master/${script_name}"
+            chmod +x "${script_name}"
           fi
 
-      # - name: Host - phased updates
-      #   run: printf '%s\n' 'APT::Get::Always-Include-Phased-Updates "false";' | sudo tee /etc/apt/apt.conf.d/99-phased-updates
-
-      # - name: Host - update
-      #   run: sudo apt-get update
-
-      # - name: Host - upgrade
-      #   run: sudo apt-get -y upgrade
-
-      # - name: Host - set up qemu-user-static binfmt-support
-      #   run: sudo apt install qemu-user-static binfmt-support
-
-      - name: Host - Create docker ${{ env.multiarch }} container
-
+      - name: Host - Create Docker template env file ${{ inputs.distinct_id }}
         run: |
-          # We create an Alpine edge container for cross-compilation with a user named gh which has same id as runner 1001 and provide sudo access
-          # This way we can run commands as a non-root user, avoiding permission issues on host runner. Switching between user and root as needed.
-          docker run --name ${container_name} -it -d --env-file env.custom -w /home/gh -v ${{ github.workspace }}:/home/gh ${{ matrix.os_id }}:${{ matrix.os_version_id }}
-          # Create the user gh with the id 1001:1001 which is the same as the runner user id and group id.
-          docker exec ${container_name} sh -c 'adduser -h /home/gh -Ds /bin/bash -u 1001 gh && apk add sudo'
-          # Allow the user gh to run sudo without password prompt: docker exec -u gh:gh ${container_name} sudo ls
-          docker exec ${container_name} sh -c 'printf "%s" "gh ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/gh'
+          printf '%s\n' "qbt_revision_url=${{ github.repository }}" > env.custom
+          printf '%s\n' "qbt_zlib_type=zlib" >> env.custom
+          printf '%s\n' "qbt_skip_icu=${set_skip_icu}" >> env.custom
+          printf '%s\n' "qbt_boost_tag=${{ matrix.qbt_boost_tag }}" >> env.custom
+          printf '%s\n' "qbt_libtorrent_version=${{ matrix.qbt_libtorrent_version }}" >> env.custom
+          printf '%s\n' "qbt_libtorrent_tag=${{ matrix.qbt_libtorrent_tag }}" >> env.custom
+          printf '%s\n' "qbt_libtorrent_master_jamfile=" >> env.custom
+          printf '%s\n' "qbt_qt_version=${{ matrix.qbt_qt_version }}" >> env.custom
+          printf '%s\n' "qbt_qt_tag=${{ matrix.qbt_qt_tag }}" >> env.custom
+          printf '%s\n' "qbt_qbittorrent_tag=${{ matrix.qbt_qbittorrent_tag }}" >> env.custom
+          printf '%s\n' "qbt_build_dir=${qbt_build_dir}" >> env.custom
+          printf '%s\n' "qbt_build_tool=${{ matrix.qbt_build_tool }}" >> env.custom
+          printf '%s\n' "qbt_cross_name=${{ matrix.qbt_cross_name }}" >> env.custom
+          printf '%s\n' "qbt_mcm_url=${set_qbt_mcm_url}" >> env.custom
+          printf '%s\n' "qbt_patches_url=userdocs/qbittorrent-nox-static" >> env.custom
+          printf '%s\n' "qbt_workflow_files=${set_workflow_files}" >> env.custom
+          printf '%s\n' "qbt_cache_dir=" >> env.custom
+          printf '%s\n' "qbt_optimise_strip=" >> env.custom
+          printf '%s\n' "qbt_build_debug=${set_build_debug}" >> env.custom
+          printf '%s\n' "qbt_standard=" >> env.custom
+          printf '%s\n' "qbt_static_ish=" >> env.custom
+          printf '%s\n' "qbt_optimise=${qbt_optimise}" >> env.custom
+          printf '%s\n' "qbt_with_qemu=${set_qbt_with_qemu}" >> env.custom
+          printf '%s\n' "qbt_host_deps=${set_qbt_host_deps}" >> env.custom
+          printf '%s\n\n' "qbt_host_deps_repo=${set_qbt_host_deps_repo}" >> env.custom
 
-      - name: Host - patches
+      - name: Host - Debian based specific env ${{ inputs.distinct_id }}
+        if : matrix.os_id != 'alpine'
         run: |
-          mkdir -p ${qbt_build_dir}/patches
-          [[ -d ${qbt_build_dir}/patches ]] && cp -rf patches/* ${qbt_build_dir}/patches/ || true
+          printf '%s\n' "LANG=C.UTF-8" >> env.custom
+          printf '%s\n' "LC_ALL=C.UTF-8" >> env.custom
+          printf '%s\n\n' "DEBIAN_FRONTEND=noninteractive" >> env.custom
 
-      - name: Docker - apk update
-        run: docker exec ${container_name} apk update
+      - name: Host - Bootstrap qemu
+        uses: userdocs/actions/qemu@main
 
-      - name: Docker - apk install bash
-        run: docker exec ${container_name} apk add bash
+      - uses: userdocs/actions/qbt_docker@main
+        with:
+            # if the env.custom file exists, it will be used to pass environment
+            distinct_id: ${{ inputs.distinct_id }}
+            use_host_env: "false"
+            container_name: ${{ env.container_name }}
+            os_id: ${{ matrix.os_id }}
+            os_version_id: ${{ matrix.os_version_id }}
+            custom_docker_commands: ""
+            additional_alpine_apps: "bash curl git"
+            additional_debian_apps: "bash curl git"
 
-      - name: Docker - bootstrap_deps
-        run: docker exec ${container_name} bash ${script_name} bootstrap_deps
+      - name: Host - patches ${{ inputs.distinct_id }}
+        if: hashFiles('patches/**') != ''
+        run: mkdir -p ${qbt_build_dir}/patches && cp -rf patches/* ${qbt_build_dir}/patches/
 
-      - name: Docker - Bootstrap build
+      - name: Docker - bootstrap_deps ${{ inputs.distinct_id }}
+        if: inputs.script_name == 'qbt-nox-static.bash'
+        run: docker exec -u gh:gh ${container_name} bash ${script_name} bootstrap_deps
+
+      - name: Docker - Bootstrap build ${{ inputs.distinct_id }}
         run: docker exec -u gh:gh ${container_name} bash ${script_name} -bs-a
 
-      # - name: Docker - zlib
+      # - name: Docker - glibc ${{ inputs.distinct_id }}
+      #   if : matrix.os_id != 'alpine'
+      #   run: docker exec -u gh:gh ${container_name} bash ${script_name} glibc
+
+      # - name: Docker - zlib ${{ inputs.distinct_id }}
       #   run: docker exec -u gh:gh ${container_name} bash ${script_name} zlib
 
-      # - name: Docker - iconv
+      # - name: Docker - iconv ${{ inputs.distinct_id }}
+      #   if: matrix.qbt_libtorrent_version == '1.2'
       #   run: docker exec -u gh:gh ${container_name} bash ${script_name} iconv
 
-      - name: Docker - icu_host_deps
-        if: matrix.set_skip_icu == 'no'
+      - name: Docker - icu ${{ inputs.distinct_id }}
+        if: env.set_skip_icu == 'no'
         run: docker exec -u gh:gh ${container_name} bash ${script_name} icu_host_deps
 
-      # - name: Docker - openssl
+      # - name: Docker - openssl ${{ inputs.distinct_id }}
       #   run: docker exec -u gh:gh ${container_name} bash ${script_name} openssl
 
-      # - name: Docker - boost
-      #   if: matrix.qbt_libtorrent_version
+      # - name: Docker - boost ${{ inputs.distinct_id }}
       #   run: docker exec -u gh:gh ${container_name} bash ${script_name} boost
 
-      # - name: Docker - libtorrent
-      #   if: matrix.qbt_libtorrent_version
+      # - name: Docker - libtorrent ${{ inputs.distinct_id }}
       #   run: docker exec -u gh:gh ${container_name} bash ${script_name} libtorrent
 
-      # - name: Docker - double_conversion
+      # - name: Docker - double_conversion ${{ inputs.distinct_id }}
+      #   if: matrix.qbt_build_tool == ''
       #   run: docker exec -u gh:gh ${container_name} bash ${script_name} double_conversion
 
-      - name: Docker - qtbase_host_deps
+      - name: Docker - qtbase ${{ inputs.distinct_id }}
         run: docker exec -u gh:gh ${container_name} bash ${script_name} qtbase_host_deps
 
-      - name: Docker - qttools_host_deps
+      - name: Docker - qttools ${{ inputs.distinct_id }}
         run: docker exec -u gh:gh ${container_name} bash ${script_name} qttools_host_deps
 
+      # - name: Docker - qbittorrent ${{ inputs.distinct_id }}
+      #   run: docker exec -u gh:gh ${container_name} bash ${script_name} qbittorrent
+
+      # - name: Docker - Set release asset name ${{ inputs.distinct_id }}
+      #   run: docker exec -u gh:gh -w /home/gh/${qbt_build_dir}/completed ${container_name} mv -f qbittorrent-nox ${{ matrix.qbt_cross_name }}-${{ matrix.qbt_qt_version_name }}qbittorrent-nox
+
       - name: qt6 release tag
-        run: |
-          qt6_release_tag=$(jq -r '.qt6' ${{ env.qbt_build_dir }}/release_info/qt6-dependency-version.json)
-          printf '%s\n' "release_tag=v${qt6_release_tag}"
-          printf '%s\n' "release_tag=v${qt6_release_tag}" >> $GITHUB_ENV
+        run: printf '%s\n' "release_tag=v$(jq -r '.qt6' ${qbt_build_dir}/release_info/qt6-dependency-version.json)" >> $GITHUB_ENV
 
       - name: archive ${{ env.qbt_build_dir }}
-        run: |
-          cd "${qbt_build_dir}"
-          tar cJf "${name}.tar.xz" "host_deps"
+        run: cd "${qbt_build_dir}" && tar cJf "${name}.tar.xz" "host_deps"
 
       - name: Generate artifact attestation  ${{ inputs.distinct_id }}
         uses: actions/attest-build-provenance@v2
